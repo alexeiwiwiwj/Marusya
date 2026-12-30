@@ -30,18 +30,18 @@ The Actions workflow checks that the archive contains the required app files and
 
 File: `.github/workflows/release.yml`
 
-- **Actions → Marusya Windows installer and updates → Run workflow**: expands the archive into a temporary directory, prepares AI assets, installs dependencies, runs tests, builds the installer, and stores the Setup.exe as a 14-day Actions artifact. It does **not** create a GitHub Release.
+- **Upload/commit the source ZIP to `main`**: automatically starts the guarded Windows test build, then stores the Setup.exe as a 14-day Actions artifact. It does **not** create a GitHub Release.
+- **Actions → Marusya Windows installer and updates → Run workflow**: can also be used to repeat the same test build manually.
 - **Push a tag named `vMAJOR.MINOR.PATCH`**: repeats the checks and publishes a GitHub Release with electron-updater metadata.
 
 The workflow requests `contents: write` so its repository-scoped `GITHUB_TOKEN` can publish tagged releases. Confirm in Settings → Actions → General that workflow permissions allow write access to repository contents.
 
 ## First release
 
-1. Upload `Marusya-0.3.10-source.zip` to the repository root.
-2. Run the workflow manually once.
-3. Download the Actions artifact and test installation, first launch, data migration, local AI and uninstall on Windows 10/11 x64.
-4. Only after those checks pass, push tag `v0.3.10`. **Pushing this tag publishes the first public release.**
-5. Existing 0.3.9 installations with the in-place helper enabled can check, download and install 0.3.10 from inside Marusya without running Setup again. Fresh 0.3.10 installations already include the update feed.
+1. Upload `Marusya-0.3.10-source.zip` to the repository root. The commit automatically starts the test build.
+2. Download the Actions artifact and test installation, first launch, data migration, local AI and uninstall on Windows 10/11 x64.
+3. Only after those checks pass, push tag `v0.3.10`. **Pushing this tag publishes the first public release.**
+4. Existing 0.3.9 installations with the in-place helper enabled can check, download and install 0.3.10 from inside Marusya without running Setup again. Fresh 0.3.10 installations already include the update feed.
 
 ## Later updates
 
