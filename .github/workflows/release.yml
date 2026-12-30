@@ -118,7 +118,7 @@ jobs:
           MARUSYA_GH_REPO: ${{ github.event.repository.name }}
 
       - name: Upload manual-build installer artifact
-        if: github.event_name == 'workflow_dispatch'
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         uses: actions/upload-artifact@v4
         with:
           name: Marusya-Windows-Setup-${{ github.sha }}
