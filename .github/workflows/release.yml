@@ -100,7 +100,7 @@ jobs:
       # Manual workflow runs create an Actions artifact only.
       # They do not publish a GitHub Release.
       - name: Build installer for manual testing
-        if: !startsWith(github.ref, 'refs/tags/')
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         working-directory: source
         run: npm run dist:win
         env:
