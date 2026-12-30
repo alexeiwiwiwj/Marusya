@@ -1,18 +1,22 @@
 # Marusya
 
-This repository is being prepared for Marusya's Windows installer and in-app update channel.
+Windows desktop learning app with local-first flashcards, study modes, statistics and optional AI assistance.
 
-## Current staging state
+## Repository staging
 
-Only the GitHub update/release infrastructure is being staged first. The application source code and Windows installer have **not** been published in this commit. No version tag or GitHub Release has been created.
+The repository contains the GitHub Actions pipeline for Windows builds and in-app updates. The application source is supplied as one archive so it can be added in a single upload:
 
-The workflow is intentionally guarded: until the full application source tree is added, manual builds and tagged releases stop at a source-integrity check.
+**Upload `Marusya-0.3.10-source.zip` to the repository root.**
 
-## Update model
+Do not unpack it in the browser. The workflow expands it into a temporary `source/` directory on the Windows runner and validates required project files before building.
 
-- Public GitHub Releases host the Windows NSIS installer and electron-updater metadata (`latest.yml` and blockmap).
-- Installed NSIS builds can check, download, and install later releases from inside Marusya.
-- Portable builds are not covered by the in-app updater.
-- The first installation must be performed once from a release-enabled installer; subsequent compatible versions can update in-app.
+## Build and update flow
 
-See [GITHUB_RELEASE_SETUP.md](GITHUB_RELEASE_SETUP.md) for the release workflow and required repository settings.
+1. Open Actions → **Marusya Windows installer and updates** → Run workflow.
+2. The manual run downloads/pins the bundled AI assets, installs dependencies, runs tests, builds the NSIS installer and stores it as an Actions artifact. It does not publish a Release.
+3. Test that installer on Windows 10/11 x64.
+4. Only after the manual build succeeds, push the matching version tag (first release: `v0.3.10`). A version tag publishes a public GitHub Release with `latest.yml` and blockmap for `electron-updater`.
+
+Existing 0.3.9 installations can enable the update feed in place using `tools/ENABLE-MARUSYA-UPDATES.bat` from the source archive, without reinstalling. The first actual update will then be available from Settings → Updates after the 0.3.10 Release has been published.
+
+See [GITHUB_RELEASE_SETUP.md](GITHUB_RELEASE_SETUP.md) for the full process and safeguards.
