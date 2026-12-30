@@ -1,0 +1,113 @@
+name: Marusya Windows installer and updates
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: marusya-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-installer:
+    name: Validate, build and (for version tags only) publish
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # This repository is initially staged with update infrastructure only.
+      # Do not let an empty/partial repository create a broken release.
+      - name: Verify the full application source is present
+        shell: pwsh
+        run: |
+          $required = @(
+            "package.json",
+            "electron-builder.config.cjs",
+            "src/main.cjs",
+            "src/preload.cjs",
+            "src/index.html",
+            "src/app.js",
+            "scripts/prepare-bundled-ai.ps1",
+            "build/installer.nsh"
+          )
+          $missing = @($required | Where-Object { !(Test-Path -LiteralPath $_ -PathType Leaf) })
+          if ($missing.Count -gt 0) {
+            Write-Host "The repository currently contains only the update infrastructure."
+            Write-Host "The full Marusya application source must be uploaded before building."
+            Write-Host "Missing required files:"
+            $missing | ForEach-Object { Write-Host " - $_" }
+            throw "Build stopped safely. No installer or GitHub Release was created."
+          }
+          $manifest = Get-Content package.json -Raw | ConvertFrom-Json
+          if ($manifest.name -ne "marusya") { throw "Unexpected package name: $($manifest.name)" }
+          if ($manifest.version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid package version: $($manifest.version)" }
+          Write-Host "Application source preflight passed. Current version: $($manifest.version)"
+
+      - name: Set up Node.js (build machine only)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.12.0"
+          cache: npm
+          cache-dependency-path: package.json
+
+      - name: Set application version from release tag
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Release tag must use vMAJOR.MINOR.PATCH, received: $env:GITHUB_REF_NAME"
+          }
+          $manifest = Get-Content package.json -Raw | ConvertFrom-Json
+          $manifest.version = $version
+          $json = $manifest | ConvertTo-Json -Depth 100
+          [System.IO.File]::WriteAllText(
+            (Join-Path $PWD 'package.json'),
+            $json,
+            [System.Text.UTF8Encoding]::new($false)
+          )
+          Write-Host "Building Marusya $version"
+
+      - name: Prepare bundled local AI runtime, models and Microsoft runtime
+        shell: pwsh
+        run: ./scripts/prepare-bundled-ai.ps1
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run automated tests
+        run: npm test
+
+      # Manual workflow runs create a private Actions artifact only.
+      # They do not publish a GitHub Release.
+      - name: Build installer for manual testing
+        if: github.event_name == 'workflow_dispatch'
+        run: npm run dist:win
+        env:
+          MARUSYA_GH_OWNER: ${{ github.repository_owner }}
+          MARUSYA_GH_REPO: ${{ github.event.repository.name }}
+
+      # A version tag is the only event that publishes a public release.
+      - name: Publish tagged Windows release with updater metadata
+        if: startsWith(github.ref, 'refs/tags/')
+        run: npm run publish:win
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MARUSYA_GH_OWNER: ${{ github.repository_owner }}
+          MARUSYA_GH_REPO: ${{ github.event.repository.name }}
+
+      - name: Upload manual-build installer artifact
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Marusya-Windows-Setup-${{ github.sha }}
+          path: release/Marusya-*-Setup.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
