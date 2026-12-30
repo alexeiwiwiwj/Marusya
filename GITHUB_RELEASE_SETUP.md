@@ -17,7 +17,7 @@ A published Windows NSIS release contains:
 
 The installer is built with the repository owner/name injected into the Electron Builder configuration. The installed app then checks the public GitHub Releases feed and can download and install a later release from Settings → Updates.
 
-The first version that contains the updater configuration must be installed manually once. Subsequent compatible NSIS versions can update from inside Marusya. Portable builds are not covered by this updater workflow.
+Existing 0.3.9 installations built from the project source already include electron-updater and update IPC handlers. Once the full source is uploaded, the helper at tools/ENABLE-MARUSYA-UPDATES.bat can add the missing resources/app-update.yml feed manifest in place (it requests administrator rights and does not reinstall or replace user data). New NSIS builds embed the manifest automatically. Portable builds are not covered by this updater workflow.
 
 ## Workflow behavior
 
@@ -37,14 +37,14 @@ For anonymous downloads and in-app updates without embedding a personal access t
 1. Upload the complete, tested Marusya source tree to the repository root, including the files expected by the workflow source-integrity check.
 2. Run the workflow manually once. This creates an Actions artifact only, not a Release.
 3. Download that artifact and test installation, first launch, data migration, local AI, and uninstall on Windows 10/11 x64.
-4. Only after those checks pass, push the first version tag matching the source version (for example `v0.3.9`). **Pushing a version tag publishes a public GitHub Release.**
-5. Download and manually install that first release. It establishes the updater channel on the user's computer.
+4. Only after those checks pass, push the first version tag `v0.3.10`, which is newer than the existing 0.3.9 installation. **Pushing a version tag publishes a public GitHub Release.**
+5. Existing 0.3.9 installations can run `tools/ENABLE-MARUSYA-UPDATES.bat` once, then download 0.3.10 from Settings → Updates without running Setup. Fresh installations of 0.3.10 already include the feed manifest.
 
 ## Later updates
 
 1. Make and test the next application change.
-2. Increment `package.json` to a new semantic version (for example `0.3.10`).
-3. Push the matching tag (for example `v0.3.10`).
+2. Increment `package.json` to a new semantic version (for example `0.3.11`).
+3. Push the matching tag (for example `v0.3.11`).
 4. GitHub Actions runs tests, builds the NSIS installer and publishes the release with `latest.yml` and blockmap.
 5. Existing installed NSIS copies of Marusya detect the release in Settings → Updates. User data is stored outside the installation directory and is retained.
 
