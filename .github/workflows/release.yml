@@ -33,6 +33,7 @@ jobs:
             "src/preload.cjs",
             "src/index.html",
             "src/app.js",
+            "src/update-service.cjs",
             "scripts/prepare-bundled-ai.ps1",
             "build/installer.nsh"
           )
