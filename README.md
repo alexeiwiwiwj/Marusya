@@ -12,8 +12,8 @@ Do not unpack it in the browser. The workflow expands it into a temporary `sourc
 
 ## Build and update flow
 
-1. Open Actions → **Marusya Windows installer and updates** → Run workflow.
-2. The manual run downloads/pins the bundled AI assets, installs dependencies, runs tests, builds the NSIS installer and stores it as an Actions artifact. It does not publish a Release.
+1. Upload `Marusya-0.3.10-source.zip` to the repository root and commit it to `main`.
+2. That commit automatically starts the guarded Windows build. The workflow expands the archive, prepares AI assets, installs dependencies, runs tests, builds the NSIS installer and stores it as an Actions artifact. It does not publish a Release.
 3. Test that installer on Windows 10/11 x64.
 4. Only after the manual build succeeds, push the matching version tag (first release: `v0.3.10`). A version tag publishes a public GitHub Release with `latest.yml` and blockmap for `electron-updater`.
 
