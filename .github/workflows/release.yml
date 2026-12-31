@@ -205,6 +205,17 @@ jobs:
         with:
           category: "/language:javascript-typescript"
 
+      - name: Require Authenticode signing before a public release
+        if: github.event_name == 'push'
+        shell: pwsh
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WIN_CSC_LINK)) {
+            throw "Refusing to publish an unsigned installer. Configure the WIN_CSC_LINK GitHub Actions secret with a trusted Authenticode certificate first."
+          }
+          Write-Host "A signing certificate is configured. electron-builder will require a valid signature, and the updater will verify the publisher."
+
       - name: Create or reset private draft release
         if: github.event_name == 'push'
         shell: pwsh
@@ -242,17 +253,6 @@ jobs:
             Invoke-RestMethod -Method Delete -Uri "https://api.github.com/repos/$repo/releases/assets/$($asset.id)" -Headers $headers
           }
           Write-Host "Draft release $tag is ready for upload."
-
-      - name: Require Authenticode signing before a public release
-        if: github.event_name == 'push'
-        shell: pwsh
-        env:
-          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:WIN_CSC_LINK)) {
-            throw "Refusing to publish an unsigned installer. Configure the WIN_CSC_LINK GitHub Actions secret with a trusted Authenticode certificate first."
-          }
-          Write-Host "A signing certificate is configured. electron-builder will require a valid signature, and the updater will verify the publisher."
 
       - name: Upload installer and updater metadata to draft
         if: github.event_name == 'push'
