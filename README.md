@@ -20,3 +20,7 @@ Do not unpack it in the browser. The workflow expands it into a temporary `sourc
 Existing 0.3.9 installations can enable the update feed in place using `tools/ENABLE-MARUSYA-UPDATES.bat` from the source archive, without reinstalling. The first actual update will then be available from Settings → Updates after the 0.3.10 Release has been published.
 
 See [GITHUB_RELEASE_SETUP.md](GITHUB_RELEASE_SETUP.md) for the full process and safeguards.
+
+## macOS (Apple Silicon)
+
+The 0.4.0 release includes an ARM64 DMG for Apple M1-M4 Macs on macOS 13+. The local Metal AI engine and Qwen model are bundled. This unsigned build is installed manually; first launch may require approval in Privacy & Security. See macos/docs/INSTALL-MACOS-RU.md.
