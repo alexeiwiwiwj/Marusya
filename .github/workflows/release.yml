@@ -51,13 +51,22 @@ jobs:
             "src/secure-storage.cjs",
             "src/cloud-consent.cjs",
             "src/app-protocol.cjs",
+            "src/request-guard.cjs",
             "src/safe-file.cjs",
+            "src/image-preflight.cjs",
+            "src/table-import.cjs",
+            "src/portable-backup.cjs",
+            "src/storage-utils.cjs",
+            "src/bundled-ai-runtime.cjs",
+            "src/bundled-ai-integrity.cjs",
+            "src/ai-service.cjs",
             "scripts/prepare-bundled-ai.ps1",
             "build/installer.nsh",
             "tools/enable-installed-updates.ps1",
             "tools/ENABLE-MARUSYA-UPDATES.bat",
             "test/security-hardening.test.cjs",
             "test/safe-file.test.cjs",
+            "test/request-guard.test.cjs",
             "test/image-preflight.test.cjs",
             "test/table-import.test.cjs",
             "test/portable-backup.test.cjs",
@@ -125,7 +134,7 @@ jobs:
           Write-Host "Dependency lockfile is consistent with $($manifest.name) $($manifest.version)."
 
       - name: Commit the initial lockfile without exposing the token to npm
-        if: github.event_name == 'push'
+        if: github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -234,17 +243,16 @@ jobs:
           }
           Write-Host "Draft release $tag is ready for upload."
 
-      - name: Warn when Windows Authenticode signing is not configured
+      - name: Require Authenticode signing before a public release
         if: github.event_name == 'push'
         shell: pwsh
         env:
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:WIN_CSC_LINK)) {
-            Write-Warning "No WIN_CSC_LINK secret is configured. This installer will be unsigned and the updater cannot verify its publisher signature."
-          } else {
-            Write-Host "A Windows signing certificate is configured. electron-builder will require a valid signature."
+            throw "Refusing to publish an unsigned installer. Configure the WIN_CSC_LINK GitHub Actions secret with a trusted Authenticode certificate first."
           }
+          Write-Host "A signing certificate is configured. electron-builder will require a valid signature, and the updater will verify the publisher."
 
       - name: Upload installer and updater metadata to draft
         if: github.event_name == 'push'
