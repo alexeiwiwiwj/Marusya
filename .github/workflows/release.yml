@@ -105,19 +105,22 @@ jobs:
           New-Item -ItemType Directory -Force -Path $sourceMeta | Out-Null
           Copy-Item -LiteralPath '.gitattributes' -Destination (Join-Path $source '.gitattributes') -Force
           Copy-Item -LiteralPath '.github/workflows/release.yml' -Destination (Join-Path $sourceMeta 'release.yml') -Force
-          # Keep the Windows installer smoke test aligned with package.json for every release.
-          # Replace only the installer assertion using a plain string expression.
+          # Update the hard-coded Setup.exe assertion from the previous release.
+          # The test expects the exact installer filename produced by this workflow.
           $smokeTestPath = Join-Path $source 'test/renderer-smoke.test.cjs'
           $smokeTestContent = [System.IO.File]::ReadAllText($smokeTestPath)
-          $assertionPattern = '(?m)^ *assert\.(?:match|ok)\(build.*Marusya-.*Setup\.exe.*'
-          $assertionMatches = [System.Text.RegularExpressions.Regex]::Matches($smokeTestContent, $assertionPattern)
-          if ($assertionMatches.Count -ne 1) {
-            throw "Expected exactly one version-specific Setup.exe assertion, found $($assertionMatches.Count)."
+          $oldSetupRegex = 'Marusya-0\.3\.11-Setup\.exe'
+          $newSetupRegex = 'Marusya-0\.3\.12-Setup\.exe'
+          $oldLiteralCount = [System.Text.RegularExpressions.Regex]::Matches($smokeTestContent, [System.Text.RegularExpressions.Regex]::Escape($oldSetupRegex)).Count
+          if ($oldLiteralCount -gt 1) { throw "Found more than one old installer assertion; refusing an ambiguous edit." }
+          if ($oldLiteralCount -eq 1) {
+            $smokeTestContent = $smokeTestContent.Replace($oldSetupRegex, $newSetupRegex)
+          } elseif (!$smokeTestContent.Contains($newSetupRegex)) {
+            $smokeTestContent | Select-String -Pattern 'Setup\.exe|Marusya-0' | ForEach-Object { Write-Host $_.Line }
+            throw "Could not locate the expected old or new Setup.exe assertion in renderer-smoke.test.cjs."
           }
-          $newArtifactAssertion = "  assert.ok(build.includes('Marusya-' + require('../package.json').version + '-Setup.exe'), 'build script must advertise the installer matching package.json');"
-          $smokeTestContent = [System.Text.RegularExpressions.Regex]::Replace($smokeTestContent, $assertionPattern, $newArtifactAssertion)
           [System.IO.File]::WriteAllText($smokeTestPath, $smokeTestContent, [System.Text.UTF8Encoding]::new($false))
-          Write-Host "Installer smoke test now reads the package version without template-literal escaping."
+          Write-Host "Installer smoke test is aligned with Marusya 0.3.12."
 
           Write-Host "Source archive passed preflight."
 
