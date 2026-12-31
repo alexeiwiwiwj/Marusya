@@ -120,7 +120,7 @@ await fs.writeFile(packageJsonPath, `${JSON.stringify(packageJson, null, 2)}\n`,
 
 const legacyBundledRuntimeTestsPath = path.join(sourceRoot, 'test', 'bundled-ai-runtime.test.cjs');
 const legacyBundledRuntimeTests = await fs.readFile(legacyBundledRuntimeTestsPath, 'utf8');
-const windowsRuntimeTestPattern = /platform: 'win32'(?!\\s*,\\s*arch:)/g;
+const windowsRuntimeTestPattern = /platform: 'win32'(?!\s*,\s*arch:)/g;
 const windowsRuntimeTestMatches = legacyBundledRuntimeTests.match(windowsRuntimeTestPattern) || [];
 if (windowsRuntimeTestMatches.length < 4) {
   throw new Error(`Expected at least four Windows runtime tests to pin x64, found ${windowsRuntimeTestMatches.length}.`);
