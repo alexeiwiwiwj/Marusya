@@ -142,7 +142,7 @@ function createBundledAiRuntime(options = {}) {
     if (!supported) {
       if (platform === 'darwin') throw new Error('Встроенный ИИ Marusya для macOS доступен на Apple Silicon (M1–M4).');
       if (platform === 'win32') throw new Error('Встроенный ИИ этой сборки предназначен для Windows 10/11 x64.');
-      throw new Error('Встроенный ИИ этой сборки предназначен для Windows 10/11 x64 или macOS Apple Silicon.');
+      throw new Error('Встроенный ИИ этой сборки предназначен для Windows 10/11 x64.');
     }
     if (startPromise) return startPromise;
 
