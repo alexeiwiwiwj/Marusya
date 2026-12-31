@@ -47,7 +47,10 @@ lipo -archs "$RUNTIME_ROOT/runtime/llama-server" | grep -qw arm64
 "$RUNTIME_ROOT/runtime/llama-server" --version
 
 fetch_verified() {
-  local url="$1" destination="$2" expected="$3" temporary="$destination.part"
+  local url="$1"
+  local destination="$2"
+  local expected="$3"
+  local temporary="${destination}.part"
   if [[ -f "$destination" ]] && [[ "$(shasum -a 256 "$destination" | awk '{print $1}')" == "$expected" ]]; then
     echo "Verified cached asset: $(basename "$destination")"
     return
