@@ -105,24 +105,28 @@ jobs:
           New-Item -ItemType Directory -Force -Path $sourceMeta | Out-Null
           Copy-Item -LiteralPath '.gitattributes' -Destination (Join-Path $source '.gitattributes') -Force
           Copy-Item -LiteralPath '.github/workflows/release.yml' -Destination (Join-Path $sourceMeta 'release.yml') -Force
-          # Keep the Windows installer smoke test aligned with the package version.
-          # The source archive can be reused for a new version, so a literal old setup filename is invalid.
+          # Keep the Windows installer smoke test aligned with package.json for every release.
+          # Replace only the installer assertion; avoid JavaScript template-literal escaping in PowerShell.
           $smokeTestPath = Join-Path $source 'test/renderer-smoke.test.cjs'
           $smokeTestContent = [System.IO.File]::ReadAllText($smokeTestPath)
-          $oldArtifactAssertion = '  assert.match(build, /Marusya-0\.3\.11-Setup\.exe/);'
-          $newArtifactAssertion = @'
-            const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
-            assert.ok(build.includes(\`Marusya-\${manifest.version}-Setup.exe\`), 'build script must advertise the installer matching package.json');
-          '@
-          if ($smokeTestContent.Contains($oldArtifactAssertion)) {
-            $smokeTestContent = $smokeTestContent.Replace($oldArtifactAssertion, $newArtifactAssertion.TrimEnd())
-            [System.IO.File]::WriteAllText($smokeTestPath, $smokeTestContent, [System.Text.UTF8Encoding]::new($false))
-            Write-Host "Patched stale version-specific installer test to use package.json."
-          } elseif ($smokeTestContent.Contains('build script must advertise the installer matching package.json')) {
-            Write-Host "Installer test already uses the package version."
-          } else {
-            throw "Could not safely locate the stale Setup.exe assertion; refusing to alter an unknown test."
+          $assertionPattern = '(?m)^[ 	]*assert\.(?:match|ok)\(build,?.*Marusya-.*Setup\.exe.*\r?$'
+          $assertionMatches = [System.Text.RegularExpressions.Regex]::Matches($smokeTestContent, $assertionPattern)
+          if ($assertionMatches.Count -ne 1) {
+            throw "Expected exactly one version-specific Setup.exe assertion, found $($assertionMatches.Count)."
           }
+          $newArtifactAssertion = @'
+            assert.ok(build.includes('Marusya-' + require('../package.json').version + '-Setup.exe'), 'build script must advertise the installer matching package.json');
+          '@
+          $smokeTestContent = [System.Text.RegularExpressions.Regex]::Replace(
+            $smokeTestContent,
+            $assertionPattern,
+            [System.Text.RegularExpressions.MatchEvaluator]{ param($match) $newArtifactAssertion.TrimEnd() }
+          )
+          if ($smokeTestContent -match '\\\x60|\\\$\{manifest\.version') {
+            throw "Unexpected escaped JavaScript interpolation remains in the installer smoke test."
+          }
+          [System.IO.File]::WriteAllText($smokeTestPath, $smokeTestContent, [System.Text.UTF8Encoding]::new($false))
+          Write-Host "Installer smoke test now reads the package version without template-literal escaping."
 
           Write-Host "Source archive passed preflight."
 
