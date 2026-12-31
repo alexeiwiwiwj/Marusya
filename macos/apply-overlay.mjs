@@ -112,8 +112,6 @@ await replaceOnce(
   'render manual update state'
 );
 
-);
-
 const packageJsonPath = path.join(sourceRoot, 'package.json');
 const packageJson = JSON.parse(await fs.readFile(packageJsonPath, 'utf8'));
 packageJson.scripts ||= {};

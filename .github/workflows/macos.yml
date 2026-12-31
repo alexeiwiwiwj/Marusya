@@ -50,6 +50,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          node --check macos/apply-overlay.mjs
+          bash -n macos/scripts/prepare-bundled-ai.sh macos/scripts/smoke-test-bundled-ai.sh
           mkdir -p source
           unzip -q Marusya-0.4.0-source.zip -d source
           node macos/apply-overlay.mjs source
