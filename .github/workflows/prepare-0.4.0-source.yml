@@ -82,9 +82,13 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf source/node_modules source/.gitattributes source/.github
-          zip -qr -X Marusya-0.4.0-source.zip source
+          (cd source && zip -qr -X ../Marusya-0.4.0-source.zip .)
           unzip -t Marusya-0.4.0-source.zip
-          unzip -Z1 Marusya-0.4.0-source.zip | grep -q '^source/package.json$'
+          # Archive application files at the ZIP root because both platform
+          # workflows expand the archive into their own source/ directory.
+          unzip -Z1 Marusya-0.4.0-source.zip | grep -qx 'package.json'
+          unzip -Z1 Marusya-0.4.0-source.zip | grep -qx 'src/splash.js'
+          unzip -Z1 Marusya-0.4.0-source.zip | grep -qx 'test/splash-motion.test.cjs'
           if unzip -Z1 Marusya-0.4.0-source.zip | grep -q 'node_modules/'; then
             echo "node_modules must not be included in the distributable source archive." >&2
             exit 1
