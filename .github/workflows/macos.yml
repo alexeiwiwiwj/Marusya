@@ -1,0 +1,143 @@
+name: Marusya macOS Apple Silicon build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - macos-apple-silicon
+    paths:
+      - "macos/**"
+      - ".github/workflows/macos.yml"
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: marusya-macos-arm64-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  macos-arm64:
+    name: Test, build and publish Apple Silicon DMG
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js (build machine only)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.22.2"
+
+      - name: Verify native Apple Silicon runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -s)" = "Darwin"
+          test "$(uname -m)" = "arm64"
+          sw_vers
+          cmake --version
+          xcodebuild -version
+
+      - name: Expand application source and apply isolated macOS overlay
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p source
+          unzip -q Marusya-0.3.12-source.zip -d source
+          node macos/apply-overlay.mjs source
+          test "$(node -p "require('./source/package.json').version")" = "0.3.12"
+
+      - name: Create native macOS app icon
+        shell: bash
+        run: bash macos/scripts/create-icon.sh source
+
+      - name: Build native llama.cpp Metal runtime and verify bundled models
+        shell: bash
+        run: bash macos/scripts/prepare-bundled-ai.sh source
+
+      - name: Resolve the same patched dependency tree as the Windows workflow
+        shell: bash
+        run: node macos/scripts/prepare-node-deps.mjs source
+
+      - name: Install exactly the reviewed dependencies
+        working-directory: source
+        run: npm ci --no-audit --no-fund
+
+      - name: Audit dependency tree for known vulnerabilities
+        working-directory: source
+        run: npm audit --audit-level=moderate
+
+      - name: Run full application and platform regression tests
+        working-directory: source
+        run: npm test
+
+      - name: Run actual local Qwen API smoke test on Apple Silicon
+        shell: bash
+        run: bash macos/scripts/smoke-test-bundled-ai.sh source
+
+      - name: Build unsigned Apple Silicon DMG (manual installation)
+        working-directory: source
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run dist:mac
+
+      - name: Verify DMG, app bundle identity and ARM64 executable
+        id: verify-dmg
+        shell: bash
+        run: |
+          set -euo pipefail
+          DMG="$(find source/release -maxdepth 1 -type f -name 'Marusya-0.3.12-macOS-arm64.dmg' -print -quit)"
+          if [[ -z "$DMG" ]]; then
+            find source/release -maxdepth 1 -type f -print || true
+            echo "Expected Apple Silicon DMG was not produced." >&2
+            exit 1
+          fi
+          hdiutil verify "$DMG"
+          MOUNT="$(mktemp -d)"
+          hdiutil attach -nobrowse -readonly -mountpoint "$MOUNT" "$DMG" >/dev/null
+          cleanup() { hdiutil detach "$MOUNT" >/dev/null 2>&1 || true; rmdir "$MOUNT" 2>/dev/null || true; }
+          trap cleanup EXIT
+          APP="$MOUNT/Marusya.app"
+          test -d "$APP"
+          test -x "$APP/Contents/MacOS/Marusya"
+          lipo -archs "$APP/Contents/MacOS/Marusya" | grep -qw arm64
+          IDENTIFIER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")"
+          test "$IDENTIFIER" = "com.mishkakala.desktop"
+          test -x "$APP/Contents/Resources/bundled-ai/runtime/llama-server"
+          test -s "$APP/Contents/Resources/bundled-ai/models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+          test ! -f "$APP/Contents/Resources/app-update.yml"
+          hdiutil detach "$MOUNT" >/dev/null
+          trap - EXIT
+          mkdir -p release-artifacts
+          cp "$DMG" release-artifacts/
+          shasum -a 256 "release-artifacts/$(basename "$DMG")" > "release-artifacts/$(basename "$DMG").sha256"
+          echo "dmg=release-artifacts/$(basename "$DMG")" >> "$GITHUB_OUTPUT"
+
+      - name: Upload DMG as a diagnostic artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Marusya-0.3.12-macOS-arm64
+          path: release-artifacts/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Add macOS DMG and checksum to the existing release without touching Windows assets
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release view v0.3.12 >/dev/null
+          gh release upload v0.3.12 \
+            "${{ steps.verify-dmg.outputs.dmg }}" \
+            "${{ steps.verify-dmg.outputs.dmg }}.sha256" \
+            --clobber
+          echo "Added the macOS DMG and checksum to v0.3.12. Windows installer and updater assets were not changed."
