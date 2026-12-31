@@ -118,6 +118,19 @@ packageJson.scripts ||= {};
 packageJson.scripts['dist:mac'] = 'electron-builder --config electron-builder.macos.config.cjs --mac dmg --arm64 --publish never';
 await fs.writeFile(packageJsonPath, `${JSON.stringify(packageJson, null, 2)}\n`, 'utf8');
 
+const legacyBundledRuntimeTestsPath = path.join(sourceRoot, 'test', 'bundled-ai-runtime.test.cjs');
+const legacyBundledRuntimeTests = await fs.readFile(legacyBundledRuntimeTestsPath, 'utf8');
+const windowsRuntimeTestPattern = /platform: 'win32'(?!\\s*,\\s*arch:)/g;
+const windowsRuntimeTestMatches = legacyBundledRuntimeTests.match(windowsRuntimeTestPattern) || [];
+if (windowsRuntimeTestMatches.length < 4) {
+  throw new Error(`Expected at least four Windows runtime tests to pin x64, found ${windowsRuntimeTestMatches.length}.`);
+}
+await fs.writeFile(
+  legacyBundledRuntimeTestsPath,
+  legacyBundledRuntimeTests.replace(windowsRuntimeTestPattern, "platform: 'win32', arch: 'x64'"),
+  'utf8'
+);
+
 await fs.copyFile(path.join(here, 'overlays', 'tests', 'bundled-ai-macos.test.tpl'), path.join(sourceRoot, 'test', 'bundled-ai-macos.test.cjs'));
 await fs.copyFile(path.join(here, 'overlays', 'tests', 'update-service-macos.test.tpl'), path.join(sourceRoot, 'test', 'update-service-macos.test.cjs'));
 await fs.copyFile(path.join(here, 'overlays', 'tests', 'app-platform-macos.test.tpl'), path.join(sourceRoot, 'test', 'app-platform-macos.test.cjs'));
