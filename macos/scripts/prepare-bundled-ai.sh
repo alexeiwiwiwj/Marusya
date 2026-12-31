@@ -48,7 +48,8 @@ lipo -archs "$RUNTIME_ROOT/runtime/llama-server" | grep -qw arm64
 "$RUNTIME_ROOT/runtime/llama-server" --version
 DEVICE_LIST="$(DYLD_LIBRARY_PATH="$RUNTIME_ROOT/runtime" "$RUNTIME_ROOT/runtime/llama-server" --list-devices)"
 printf '%s\n' "$DEVICE_LIST"
-if ! grep -Eiq 'metal' <<<"$DEVICE_LIST"; then
+# llama.cpp names its Apple Metal backend devices MTL0, MTL1, etc.
+if ! grep -Eiq '(^|[[:space:]])(MTL[0-9]+|Metal[0-9]*):' <<<"$DEVICE_LIST"; then
   echo "The Apple Silicon llama.cpp build does not expose a Metal device." >&2
   exit 1
 fi
