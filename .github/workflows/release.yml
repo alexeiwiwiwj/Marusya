@@ -130,55 +130,84 @@ jobs:
           [System.IO.File]::WriteAllText((Join-Path $PWD 'package.json'), $json, [System.Text.UTF8Encoding]::new($false))
           Write-Host "Building Marusya $version"
 
-      - name: Create or reuse an exact npm dependency lockfile
+      - name: Resolve patched build-tool dependency overrides and lock exact versions
         shell: pwsh
         working-directory: source
         run: |
+          $manifestPath = Join-Path $PWD 'package.json'
+          $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json -AsHashtable
+          if (!$manifest.ContainsKey('overrides')) { $manifest['overrides'] = [ordered]@{} }
+
+          # electron-builder 26.18.x still pins vulnerable build-only dependency majors.
+          # Keep the overrides scoped so old minimatch 3.x consumers are not changed.
+          $manifest['overrides']['tar@^7'] = '^8.2.3'
+          $manifest['overrides']['node-gyp@^12'] = '^13.2.0'
+          $manifest['overrides']['minimatch@^9'] = '^11.0.8'
+          $manifest['overrides']['minimatch@^10'] = '^11.0.8'
+          $manifest['overrides']['semver@^7'] = '^7.8.6'
+
+          $manifestJson = $manifest | ConvertTo-Json -Depth 100
+          [System.IO.File]::WriteAllText($manifestPath, $manifestJson, [System.Text.UTF8Encoding]::new($false))
+
           $rootLock = Join-Path $env:GITHUB_WORKSPACE 'package-lock.json'
           $sourceLock = Join-Path $PWD 'package-lock.json'
           if (Test-Path -LiteralPath $rootLock -PathType Leaf) {
             Copy-Item -LiteralPath $rootLock -Destination $sourceLock -Force
-            Write-Host "Using the tracked, reviewed package-lock.json."
-          } else {
-            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-            if ($LASTEXITCODE -ne 0) { throw "npm could not resolve and create the initial dependency lockfile." }
+            Write-Host "Loaded tracked npm lockfile; resolving the explicit security overrides."
           }
-          $manifest = Get-Content package.json -Raw | ConvertFrom-Json
-          $lock = Get-Content package-lock.json -Raw | ConvertFrom-Json -AsHashtable
+
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw "npm could not resolve the patched dependency lockfile." }
+
+          $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json -AsHashtable
+          $lock = Get-Content $sourceLock -Raw | ConvertFrom-Json -AsHashtable
           $rootLockPackage = $lock['packages']['']
-          if ($lock.name -ne $manifest.name -or $lock.version -ne $manifest.version -or
-              $rootLockPackage.name -ne $manifest.name -or $rootLockPackage.version -ne $manifest.version) {
+          if ($lock['name'] -ne $manifest['name'] -or $lock['version'] -ne $manifest['version'] -or
+              $rootLockPackage['name'] -ne $manifest['name'] -or $rootLockPackage['version'] -ne $manifest['version']) {
             throw "package-lock.json does not match package.json. Refusing a non-reproducible build."
           }
-          Write-Host "Dependency lockfile is consistent with $($manifest.name) $($manifest.version)."
+          Write-Host "Resolved Marusya $($manifest['version']) with patched tar, node-gyp, minimatch and semver."
 
-      - name: Commit the initial lockfile without exposing the token to npm
+      - name: Commit the reviewed dependency lockfile without exposing the token to npm
         if: github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $rootLock = Join-Path $env:GITHUB_WORKSPACE 'package-lock.json'
-          if (Test-Path -LiteralPath $rootLock -PathType Leaf) {
-            Write-Host "Tracked lockfile already exists; no repository write is needed."
-            exit 0
-          }
           $sourceLock = Join-Path $env:GITHUB_WORKSPACE 'source/package-lock.json'
           $bytes = [System.IO.File]::ReadAllBytes($sourceLock)
-          $body = @{
-            message = 'build: pin npm dependency tree for Marusya 0.3.11'
-            content = [Convert]::ToBase64String($bytes)
-            branch = 'main'
-          } | ConvertTo-Json -Depth 4
+          $localSha = (git hash-object $sourceLock).Trim()
+          if ($LASTEXITCODE -ne 0) { throw "Could not hash the resolved lockfile." }
+
           $headers = @{
             Authorization = "Bearer $env:GH_TOKEN"
             Accept = 'application/vnd.github+json'
             'X-GitHub-Api-Version' = '2022-11-28'
           }
-          $uri = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/contents/package-lock.json"
-          Invoke-RestMethod -Method Put -Uri $uri -Headers $headers -ContentType 'application/json' -Body $body | Out-Null
-          Write-Host "Committed package-lock.json to main. It is not a workflow trigger, so this run will not loop."
+          $uri = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/contents/package-lock.json?ref=main"
+          $current = $null
+          try {
+            $current = Invoke-RestMethod -Method Get -Uri $uri -Headers $headers
+          } catch {
+            if ($_.Exception.Response.StatusCode.value__ -ne 404) { throw }
+          }
 
+          if ($null -ne $current -and $current.sha -eq $localSha) {
+            Write-Host "Tracked lockfile already matches the resolved dependency tree."
+            exit 0
+          }
+
+          $body = @{
+            message = 'security: pin patched Marusya build dependencies'
+            content = [Convert]::ToBase64String($bytes)
+            branch = 'main'
+          }
+          if ($null -ne $current) { $body['sha'] = $current.sha }
+          $json = $body | ConvertTo-Json -Depth 4
+          $writeUri = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/contents/package-lock.json"
+          Invoke-RestMethod -Method Put -Uri $writeUri -Headers $headers -ContentType 'application/json' -Body $json | Out-Null
+          Write-Host "Committed the resolved dependency lockfile. The lockfile path is not a workflow trigger."
+      
       - name: Upload source snapshot for audit
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
