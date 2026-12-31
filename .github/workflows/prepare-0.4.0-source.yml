@@ -1,0 +1,102 @@
+name: Prepare Marusya 0.4.0 source and launch platform builds
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/prepare-0.4.0-source.yml"
+      - "scripts/prepare-release-0.4.0.mjs"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: marusya-0.4.0-source-preparation
+  cancel-in-progress: false
+
+jobs:
+  prepare-source:
+    name: Prepare and validate the 0.4.0 source archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - name: Set up Node.js (build machine only)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.22.2"
+          cache: npm
+
+      - name: Download the last reviewed source snapshot
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh run download 53002029164 \
+            --repo "$GITHUB_REPOSITORY" \
+            --name Marusya-0.3.12-source-inspection \
+            --dir inspection
+          test -f inspection/package.json
+          mkdir source
+          cp -a inspection/. source/
+          rm -rf source/node_modules
+
+      - name: Prepare version 0.4.0 source, splash and platform workflows
+        run: |
+          set -euo pipefail
+          node --check scripts/prepare-release-0.4.0.mjs
+          node scripts/prepare-release-0.4.0.mjs source
+          node -e "const p=require('./source/package.json'); const l=require('./source/package-lock.json'); if(p.version!=='0.4.0'||l.version!=='0.4.0'||l.packages[''].version!=='0.4.0') process.exit(1); console.log('Package and lockfile agree on 0.4.0.')"
+          file source/build-windows.bat
+          grep -q 'FLIGHT_DURATION_MS = 2200' source/src/splash.js
+          grep -q 'IMPACT_EFFECT_OFFSET = 0.81' source/src/splash.js
+
+      - name: Install exact app dependencies and audit them
+        working-directory: source
+        run: |
+          npm ci --no-fund
+          npm audit --audit-level=moderate
+
+      - name: Run source tests three consecutive times
+        working-directory: source
+        run: |
+          set -euo pipefail
+          for run in 1 2 3; do
+            echo "Source regression pass $run/3"
+            npm test
+          done
+
+      - name: Verify source archive contents
+        run: |
+          set -euo pipefail
+          rm -rf source/node_modules source/.gitattributes source/.github
+          zip -qr -X Marusya-0.4.0-source.zip source
+          unzip -t Marusya-0.4.0-source.zip
+          unzip -Z1 Marusya-0.4.0-source.zip | grep -q '^source/package.json$'
+          if unzip -Z1 Marusya-0.4.0-source.zip | grep -q 'node_modules/'; then
+            echo "node_modules must not be included in the distributable source archive." >&2
+            exit 1
+          fi
+          sha256sum Marusya-0.4.0-source.zip
+
+      - name: Commit 0.4.0 source and synchronized workflows
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Marusya-0.4.0-source.zip README.md UPDATE_PIPELINE_STATUS.md \
+            .github/workflows/release.yml .github/workflows/macos.yml
+          git add macos scripts/prepare-release-0.4.0.mjs
+          git commit -m "release: prepare Marusya 0.4.0 for Windows and macOS"
+          git push origin HEAD:main
+          gh api --method POST "repos/$GITHUB_REPOSITORY/dispatches" \
+            -f event_type=marusya-0.4.0-source-ready
