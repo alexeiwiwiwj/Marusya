@@ -191,7 +191,7 @@ await edit('.github/workflows/macos.yml', value => {
   return replaceOnce(value, publishStep, waitStep + publishStep, 'Mac waits for Windows release');
 });
 await edit('macos/scripts/prepare-node-deps.mjs',
-  value => replaceOnce(value, oldVersion, version, 'Mac dependency version'));
+  value => value.replaceAll(oldVersion, version));
 await edit('macos/apply-overlay.mjs', value => {
   const start = value.indexOf('// The v0.3.12 source archive still contains a smoke test pinned to the');
   if (start < 0) throw new Error('Mac overlay installer pinning block missing.');
