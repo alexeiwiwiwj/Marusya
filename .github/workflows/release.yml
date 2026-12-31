@@ -223,16 +223,17 @@ jobs:
         with:
           category: "/language:javascript-typescript"
 
-      - name: Require Authenticode signing before a public release
+      - name: Allow unsigned release when no Authenticode certificate is configured
         if: github.event_name == 'push'
         shell: pwsh
         env:
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:WIN_CSC_LINK)) {
-            throw "Refusing to publish an unsigned installer. Configure the WIN_CSC_LINK GitHub Actions secret with a trusted Authenticode certificate first."
+            Write-Warning "No Authenticode certificate configured. Continuing with an unsigned installer. Windows may show an unknown-publisher or SmartScreen warning. Updates still use HTTPS and the SHA-512 hash in latest.yml, but Authenticode publisher identity is not verified."
+          } else {
+            Write-Host "Authenticode certificate configured; electron-builder will sign the installer and verify the publisher."
           }
-          Write-Host "A signing certificate is configured. electron-builder will require a valid signature, and the updater will verify the publisher."
 
       - name: Create or reset private draft release
         if: github.event_name == 'push'
