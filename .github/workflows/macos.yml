@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - macos-apple-silicon
     paths:
       - "macos/**"
       - ".github/workflows/macos.yml"
@@ -128,6 +129,7 @@ jobs:
           retention-days: 30
 
       - name: Add macOS DMG and checksum to the existing release without touching Windows assets
+        if: github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
