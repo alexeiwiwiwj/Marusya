@@ -78,6 +78,14 @@ await replaceOnce(
   'disable unsigned macOS auto-updates'
 );
 
+const updaterTestsPath = path.join(sourceRoot, 'test', 'update-service.test.cjs');
+await replaceOnce(
+  updaterTestsPath,
+  "  const service = createUpdateService({\n    app: { isPackaged: packaged },",
+  "  const service = createUpdateService({\n    platform: 'win32',\n    app: { isPackaged: packaged },",
+  'keep Windows updater tests platform-independent'
+);
+
 const appPath = path.join(sourceRoot, 'src', 'app.js');
 await replaceOnce(
   appPath,
