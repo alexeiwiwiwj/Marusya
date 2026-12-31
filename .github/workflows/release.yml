@@ -153,9 +153,10 @@ jobs:
           $rootLock = Join-Path $env:GITHUB_WORKSPACE 'package-lock.json'
           $sourceLock = Join-Path $PWD 'package-lock.json'
           if (Test-Path -LiteralPath $rootLock -PathType Leaf) {
-            Copy-Item -LiteralPath $rootLock -Destination $sourceLock -Force
-            Write-Host "Loaded tracked npm lockfile; resolving the explicit security overrides."
+            Write-Host "A prior lockfile exists, but it may pin vulnerable transitive versions. Re-resolving from package.json with the explicit security overrides."
           }
+          # Do not let an old, previously generated lockfile preserve an unsafe transitive version.
+          Remove-Item -LiteralPath $sourceLock -Force -ErrorAction SilentlyContinue
 
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { throw "npm could not resolve the patched dependency lockfile." }
