@@ -1,4 +1,5 @@
 name: Marusya macOS Apple Silicon build
+# 0.4.0 source archive stores application files at the ZIP root.
 
 on:
   workflow_dispatch:

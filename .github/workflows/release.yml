@@ -1,4 +1,5 @@
 name: Marusya Windows installer and updates
+# 0.4.0 source archive stores application files at the ZIP root.
 
 on:
   workflow_dispatch:
