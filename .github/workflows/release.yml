@@ -108,8 +108,9 @@ jobs:
           }
           $manifest = Get-Content package.json -Raw | ConvertFrom-Json
           $lock = Get-Content package-lock.json -Raw | ConvertFrom-Json
+          $rootLockPackage = $lock.packages.PSObject.Properties[''].Value
           if ($lock.name -ne $manifest.name -or $lock.version -ne $manifest.version -or
-              $lock.packages.''.name -ne $manifest.name -or $lock.packages.''.version -ne $manifest.version) {
+              $rootLockPackage.name -ne $manifest.name -or $rootLockPackage.version -ne $manifest.version) {
             throw "package-lock.json does not match package.json. Refusing a non-reproducible build."
           }
           Write-Host "Dependency lockfile is consistent with $($manifest.name) $($manifest.version)."
