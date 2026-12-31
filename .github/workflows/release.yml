@@ -77,6 +77,7 @@ jobs:
             "tools/enable-installed-updates.ps1",
             "tools/ENABLE-MARUSYA-UPDATES.bat",
             "test/security-hardening.test.cjs",
+            "test/ai-utils.test.cjs",
             "test/task-queue.test.cjs",
             "test/bundled-ai-runtime.test.cjs",
             "test/storage-utils.test.cjs",
