@@ -53,6 +53,11 @@ jobs:
           set -euo pipefail
           node --check scripts/prepare-release-0.4.0.mjs
           node scripts/prepare-release-0.4.0.mjs source
+          # Hidden repository metadata is intentionally omitted from Actions artifacts.
+          # Re-inject it exactly as the production Windows workflow does before running source tests.
+          mkdir -p source/.github/workflows
+          cp .gitattributes source/.gitattributes
+          cp .github/workflows/release.yml source/.github/workflows/release.yml
           node -e "const p=require('./source/package.json'); const l=require('./source/package-lock.json'); if(p.version!=='0.4.0'||l.version!=='0.4.0'||l.packages[''].version!=='0.4.0') process.exit(1); console.log('Package and lockfile agree on 0.4.0.')"
           file source/build-windows.bat
           grep -q 'FLIGHT_DURATION_MS = 2200' source/src/splash.js
