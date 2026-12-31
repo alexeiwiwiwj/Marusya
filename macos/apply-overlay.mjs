@@ -118,8 +118,8 @@ await replaceOnce(
 const rendererSmokeTestsPath = path.join(sourceRoot, 'test', 'renderer-smoke.test.cjs');
 await replaceOnce(
   rendererSmokeTestsPath,
-  String.raw\`Marusya-0\\.3\\.11-Setup\\.exe\`,
-  String.raw\`Marusya-0\\.3\\.\\d+-Setup\\.exe\`,
+  'Marusya-0\\.3\\.11-Setup\\.exe',
+  'Marusya-0\\.3\\.\\d+-Setup\\.exe',
   'version-agnostic Windows installer smoke test'
 );
 
