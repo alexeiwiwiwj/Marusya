@@ -7,6 +7,8 @@ on:
       - main
     paths:
       - "Marusya-0.3.10-source.zip"
+      - "scripts/marusya-0.3.11-hardening.patch"
+      - ".gitattributes"
       - ".github/workflows/release.yml"
     tags:
       - "v*"
@@ -20,18 +22,18 @@ concurrency:
 
 jobs:
   windows-installer:
-    name: Validate, build and (for version tags only) publish
+    name: Validate, harden, test and build
     runs-on: windows-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Expand and verify the application source bundle
+      - name: Expand and verify the base application source bundle
         shell: pwsh
         run: |
           $archive = Join-Path $PWD 'Marusya-0.3.10-source.zip'
           if (!(Test-Path -LiteralPath $archive -PathType Leaf)) {
-            throw "Upload Marusya-0.3.10-source.zip to the repository root before running this workflow."
+            throw "Application source archive is missing."
           }
           $source = Join-Path $PWD 'source'
           Remove-Item -LiteralPath $source -Recurse -Force -ErrorAction SilentlyContinue
@@ -52,16 +54,34 @@ jobs:
           )
           $missing = @($required | Where-Object { !(Test-Path -LiteralPath (Join-Path $source $_) -PathType Leaf) })
           if ($missing.Count -gt 0) {
-            Write-Host "Required source files missing from the archive:"
-            $missing | ForEach-Object { Write-Host " - $_" }
-            throw "Source archive is incomplete. No installer or GitHub Release was created."
+            $missing | ForEach-Object { Write-Host "Missing: $_" }
+            throw "The base source archive is incomplete."
           }
           $manifest = Get-Content (Join-Path $source 'package.json') -Raw | ConvertFrom-Json
-          if ($manifest.name -ne "marusya") { throw "Unexpected package name: $($manifest.name)" }
-          if ($manifest.version -ne "0.3.10") { throw "Expected source version 0.3.10, received: $($manifest.version)" }
-          Write-Host "Application source preflight passed. Source version: $($manifest.version)"
+          if ($manifest.name -ne "marusya" -or $manifest.version -ne "0.3.10") {
+            throw "Unexpected base package identity/version: $($manifest.name) $($manifest.version)"
+          }
+          Write-Host "Verified base source. Applying the reviewed 0.3.11 hardening patch."
 
-      - name: Upload expanded source for code review
+      - name: Apply source patch and repository metadata
+        shell: pwsh
+        run: |
+          $source = Join-Path $PWD 'source'
+          Copy-Item -LiteralPath '.gitattributes' -Destination (Join-Path $source '.gitattributes') -Force
+          $metaDir = Join-Path $source '.github/workflows'
+          New-Item -ItemType Directory -Force -Path $metaDir | Out-Null
+          Copy-Item -LiteralPath '.github/workflows/release.yml' -Destination (Join-Path $metaDir 'release.yml') -Force
+
+          git apply --check --directory=source scripts/marusya-0.3.11-hardening.patch
+          git apply --directory=source scripts/marusya-0.3.11-hardening.patch
+
+          $manifest = Get-Content (Join-Path $source 'package.json') -Raw | ConvertFrom-Json
+          if ($manifest.version -ne "0.3.11") {
+            throw "Hardening patch did not set the expected app version 0.3.11."
+          }
+          Write-Host "Source patch applied. Effective app version: $($manifest.version)"
+
+      - name: Upload expanded and patched source for audit
         uses: actions/upload-artifact@v4
         with:
           name: Marusya-source-inspection-${{ github.sha }}
@@ -117,12 +137,11 @@ jobs:
           $testContent = $testContent.Replace($old, $new)
           [System.IO.File]::WriteAllText($testPath, $testContent, [System.Text.UTF8Encoding]::new($false))
 
-      - name: Run automated tests
+      - name: Run application and security tests
         working-directory: source
         run: npm test
 
-      # Manual workflow runs create an Actions artifact only.
-      # They do not publish a GitHub Release.
+      # A manual run builds an Actions artifact only; it never creates a public Release.
       - name: Build installer for manual testing
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         working-directory: source
@@ -131,8 +150,8 @@ jobs:
           MARUSYA_GH_OWNER: ${{ github.repository_owner }}
           MARUSYA_GH_REPO: ${{ github.event.repository.name }}
 
-      # A version tag is the only event that publishes a public release.
-      - name: Publish tagged Windows release with updater metadata
+      # electron-builder uploads all updater files to a draft release first.
+      - name: Upload tagged Windows release to draft
         if: startsWith(github.ref, 'refs/tags/')
         working-directory: source
         run: npm run publish:win
@@ -140,6 +159,43 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MARUSYA_GH_OWNER: ${{ github.repository_owner }}
           MARUSYA_GH_REPO: ${{ github.event.repository.name }}
+
+      - name: Verify updater assets and publish completed release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $version = $tag -replace '^v', ''
+          $repo = $env:GITHUB_REPOSITORY
+          $headers = @{
+            Authorization = "Bearer $env:GH_TOKEN"
+            Accept = "application/vnd.github+json"
+            "X-GitHub-Api-Version" = "2022-11-28"
+          }
+          $releaseUri = "https://api.github.com/repos/$repo/releases/tags/$tag"
+          $release = Invoke-RestMethod -Method Get -Uri $releaseUri -Headers $headers
+          if (!$release.draft) {
+            throw "Release $tag is not a draft. Refusing to publish an unexpected release state."
+          }
+
+          $expected = @(
+            "latest.yml",
+            "Marusya-$version-Setup.exe",
+            "Marusya-$version-Setup.exe.blockmap"
+          )
+          $assetMap = @{}
+          foreach ($asset in $release.assets) { $assetMap[$asset.name] = $asset }
+          foreach ($name in $expected) {
+            if (!$assetMap.ContainsKey($name)) { throw "Required updater asset is missing: $name" }
+            if ($assetMap[$name].state -ne "uploaded" -or $assetMap[$name].size -le 0) {
+              throw "Updater asset is not fully uploaded: $name"
+            }
+          }
+
+          $body = @{ draft = $false; make_latest = "true" } | ConvertTo-Json
+          $published = Invoke-RestMethod -Method Patch -Uri "https://api.github.com/repos/$repo/releases/$($release.id)" -Headers $headers -ContentType "application/json" -Body $body
+          if ($published.draft) { throw "GitHub did not publish release $tag." }
+          Write-Host "Published $tag only after latest.yml, Setup.exe and blockmap were verified."
 
       - name: Upload manual-build installer artifact
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
