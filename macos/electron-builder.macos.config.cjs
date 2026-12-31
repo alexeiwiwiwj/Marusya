@@ -10,7 +10,7 @@ base.mac = {
   artifactName: 'Marusya-${version}-macOS-arm64.${ext}',
   icon: 'assets/marusya-dark.icns',
   category: 'public.app-category.education',
-  minimumSystemVersion: '12.0.0',
+  minimumSystemVersion: '13.0.0',
   identity: null,
   hardenedRuntime: false,
   gatekeeperAssess: false,
