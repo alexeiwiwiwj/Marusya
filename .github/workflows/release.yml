@@ -144,6 +144,7 @@ jobs:
           $manifest['overrides']['node-gyp@^12'] = '^13.2.0'
           $manifest['overrides']['minimatch@^9'] = '^11.0.8'
           $manifest['overrides']['minimatch@^10'] = '^11.0.8'
+          $manifest['overrides']['@electron/universal@2.0.3'] = [ordered]@{ minimatch = '^11.0.8' }
           $manifest['overrides']['semver@^7'] = '^7.8.6'
           $manifest['overrides']['electron-updater@6.8.12'] = [ordered]@{ semver = '^7.8.6' }
 
@@ -173,6 +174,15 @@ jobs:
           if ($null -eq $updaterSemver) { $updaterSemver = $lock['packages']['node_modules/semver'] }
           if ($null -eq $updaterSemver -or [version]$updaterSemver['version'] -lt [version]'7.8.6') {
             throw "electron-updater still resolves vulnerable semver; refusing to build."
+          }
+          $unsafeMinimatch = @($lock['packages'].GetEnumerator() | Where-Object {
+            $_.Key -like '*/node_modules/minimatch' -and
+            [version]$_.Value['version'] -ge [version]'7.0.0' -and
+            [version]$_.Value['version'] -lt [version]'11.0.8'
+          })
+          if ($unsafeMinimatch.Count -gt 0) {
+            $unsafeMinimatch | ForEach-Object { Write-Host "Vulnerable minimatch: $($_.Key) $($_.Value['version'])" }
+            throw "A vulnerable minimatch version remains in the dependency tree."
           }
           Write-Host "Resolved Marusya $($manifest['version']) with patched tar, node-gyp, minimatch and semver."
 
