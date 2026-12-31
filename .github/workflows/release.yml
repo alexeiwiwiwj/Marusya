@@ -61,6 +61,15 @@ jobs:
           if ($manifest.version -ne "0.3.10") { throw "Expected source version 0.3.10, received: $($manifest.version)" }
           Write-Host "Application source preflight passed. Source version: $($manifest.version)"
 
+      - name: Upload expanded source for code review
+        uses: actions/upload-artifact@v4
+        with:
+          name: Marusya-source-inspection-${{ github.sha }}
+          path: source/
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 3
+
       - name: Set up Node.js (build machine only)
         uses: actions/setup-node@v4
         with:
