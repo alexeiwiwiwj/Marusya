@@ -82,6 +82,8 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf source/node_modules source/.gitattributes source/.github
+          # Start from a clean archive; zip otherwise appends new entries and retains stale nested paths.
+          rm -f Marusya-0.4.0-source.zip
           (cd source && zip -qr -X ../Marusya-0.4.0-source.zip .)
           unzip -t Marusya-0.4.0-source.zip
           # Archive application files at the ZIP root because both platform
@@ -89,6 +91,10 @@ jobs:
           unzip -Z1 Marusya-0.4.0-source.zip | grep -qx 'package.json'
           unzip -Z1 Marusya-0.4.0-source.zip | grep -qx 'src/splash.js'
           unzip -Z1 Marusya-0.4.0-source.zip | grep -qx 'test/splash-motion.test.cjs'
+          if unzip -Z1 Marusya-0.4.0-source.zip | grep -q '^source/'; then
+            echo "Stale nested source/ entries remain in the archive." >&2
+            exit 1
+          fi
           if unzip -Z1 Marusya-0.4.0-source.zip | grep -q 'node_modules/'; then
             echo "node_modules must not be included in the distributable source archive." >&2
             exit 1
