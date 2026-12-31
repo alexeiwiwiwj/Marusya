@@ -42,6 +42,7 @@ jobs:
             "src/app.js",
             "src/update-service.cjs",
             "src/secure-storage.cjs",
+            "src/app-protocol.cjs",
             "scripts/prepare-bundled-ai.ps1",
             "build/installer.nsh",
             "tools/enable-installed-updates.ps1",
