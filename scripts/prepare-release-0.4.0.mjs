@@ -106,8 +106,10 @@ await edit('test/splash-motion.test.cjs', value => {
 await edit('test/renderer-smoke.test.cjs', value => {
   value = replaceOnce(value, '  assert.match(build, /Marusya-0\\.3\\.12-Setup\\.exe/);',
     "  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));\n  assert.ok(build.includes('Marusya-' + manifest.version + '-Setup.exe'));", 'dynamic installer assertion');
-  return replaceOnce(value, 'setTimeout(finish, splashState.animations === false ? 120 : 1880)',
-    'setTimeout(finish, splashState.animations === false ? 120 : 2300)', 'splash timer assertion');
+  return replaceOnce(value,
+    "assert.match(main, /setTimeout\\(finish, splashState\\.animations === false \\? 120 : 1880\\)/);",
+    "assert.match(main, /setTimeout\\(finish, splashState\\.animations === false \\? 120 : 2300\\)/);",
+    'splash timer assertion');
 }, src);
 await edit('test/update-bootstrap-script.test.cjs', value => replaceOnce(value,
   "assert.equal(packageJson.version, '0.3.12');", "assert.equal(packageJson.version, '0.4.0');", 'bootstrap version test'), src);
