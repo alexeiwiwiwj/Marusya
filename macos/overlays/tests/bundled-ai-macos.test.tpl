@@ -39,7 +39,7 @@ test('macOS Apple Silicon runtime starts native llama-server with Metal layers a
       resolveFiles: () => ({ root, executable, model }),
       spawn: (exe, args, options) => {
         spawnArgs = { exe, args, options };
-        queueMicrotask(() => child.stderr.emit('data', Buffer.from('main: server is listening on http://127.0.0.1:43220 - starting the main loop')));
+        queueMicrotask(() => child.stderr.emit('data', Buffer.from('srv  server_on_li: listening on http://localhost:43220')));
         return child;
       },
       getPort: async () => 43220,

@@ -21,22 +21,25 @@ trap cleanup EXIT
 
 ready=false
 for _ in $(seq 1 180); do
-  if grep -qi "server is listening on http://127.0.0.1:$PORT" "$LOG"; then ready=true; break; fi
+  # The server's log host label varies by llama.cpp revision (localhost vs
+  # 127.0.0.1). A successful health response on IPv4 loopback is authoritative.
+  if curl --fail --silent --max-time 2 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
+    ready=true
+    break
+  fi
   if ! kill -0 "$PID" >/dev/null 2>&1; then
     cat "$LOG" >&2
-    echo "llama-server exited before reporting readiness." >&2
+    echo "llama-server exited before its health endpoint became ready." >&2
     exit 1
   fi
   sleep 1
 done
 if [[ "$ready" != true ]]; then
   cat "$LOG" >&2
-  echo "llama-server did not become ready within 180 seconds." >&2
+  echo "llama-server health endpoint did not become ready within 180 seconds." >&2
   exit 1
 fi
 
-curl --fail --silent --show-error --retry 5 --retry-connrefused --retry-delay 1 \
-  "http://127.0.0.1:$PORT/health" >/dev/null
 RESPONSE="$(curl --fail --silent --show-error \
   -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
   --data '{"model":"qwen2.5-0.5b-instruct-q4_k_m.gguf","messages":[{"role":"user","content":"Reply with exactly: MARUSYA_AI_OK"}],"temperature":0,"max_tokens":24}' \

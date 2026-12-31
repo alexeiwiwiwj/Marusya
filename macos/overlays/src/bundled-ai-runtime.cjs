@@ -173,11 +173,11 @@ function createBundledAiRuntime(options = {}) {
       lastLog = '';
       startupError = null;
       let serverListening = false;
-      const listeningMarker = `server is listening on http://127.0.0.1:${port}`.toLowerCase();
+      const listeningMarker = new RegExp(`listening on http://(?:127\\.0\\.0\\.1|localhost):${port}(?:\\s|$)`, 'i');
       const recordLog = chunk => {
         const text = chunk.toString();
         lastLog = `${lastLog}${text}`.slice(-4000);
-        if (lastLog.toLowerCase().includes(listeningMarker)) serverListening = true;
+        if (listeningMarker.test(lastLog)) serverListening = true;
       };
 
       let childEnv;
