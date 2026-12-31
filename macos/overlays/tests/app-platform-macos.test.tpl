@@ -24,7 +24,7 @@ test('macOS build advertises manual updates instead of calling unsigned electron
 
 test('existing updater regression harness continues to model Windows on a macOS runner', () => {
   const updateTests = fs.readFileSync(path.join(root, 'test', 'update-service.test.cjs'), 'utf8');
-  assert.match(updateTests, /createUpdateService\\(\\{\\s*platform: 'win32'/);
+  assert.match(updateTests, /createUpdateService\(\{\s*platform: 'win32'/);
 });
 
 test('macOS build preserves the legacy bundle identifier and requests arm64 DMG only', () => {
