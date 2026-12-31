@@ -12,6 +12,8 @@ on:
 
 permissions:
   contents: write
+  actions: read
+  security-events: write
 
 concurrency:
   group: marusya-windows-0.3.11
@@ -75,6 +77,13 @@ jobs:
           Copy-Item -LiteralPath '.gitattributes' -Destination (Join-Path $source '.gitattributes') -Force
           Copy-Item -LiteralPath '.github/workflows/release.yml' -Destination (Join-Path $sourceMeta 'release.yml') -Force
           Write-Host "Source archive passed preflight."
+
+      - name: Initialize CodeQL JavaScript/TypeScript analysis
+        uses: github/codeql-action/init@85fbd84f16fa50e45d9220231f4d97196476e3bf # codeql-bundle-v2.27.7
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          source-root: source
 
       - name: Set up Node.js (build machine only)
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -181,6 +190,11 @@ jobs:
       - name: Run application and security tests
         working-directory: source
         run: npm test
+
+      - name: Analyze source with CodeQL
+        uses: github/codeql-action/analyze@85fbd84f16fa50e45d9220231f4d97196476e3bf # codeql-bundle-v2.27.7
+        with:
+          category: "/language:javascript-typescript"
 
       - name: Create or reset private draft release
         if: github.event_name == 'push'
