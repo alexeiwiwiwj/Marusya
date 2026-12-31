@@ -9,6 +9,7 @@ on:
       - main
     paths:
       - "Marusya-0.3.11-source.zip"
+      - ".github/workflows/release.yml"
 
 permissions:
   contents: write
@@ -143,8 +144,8 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "npm could not resolve and create the initial dependency lockfile." }
           }
           $manifest = Get-Content package.json -Raw | ConvertFrom-Json
-          $lock = Get-Content package-lock.json -Raw | ConvertFrom-Json
-          $rootLockPackage = $lock.packages.PSObject.Properties[''].Value
+          $lock = Get-Content package-lock.json -Raw | ConvertFrom-Json -AsHashtable
+          $rootLockPackage = $lock['packages']['']
           if ($lock.name -ne $manifest.name -or $lock.version -ne $manifest.version -or
               $rootLockPackage.name -ne $manifest.name -or $rootLockPackage.version -ne $manifest.version) {
             throw "package-lock.json does not match package.json. Refusing a non-reproducible build."
