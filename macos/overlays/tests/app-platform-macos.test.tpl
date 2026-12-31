@@ -22,6 +22,11 @@ test('macOS build advertises manual updates instead of calling unsigned electron
   assert.match(updater, /platform === 'darwin'[\s\S]{0,80}publish\('manual'\)/);
 });
 
+test('existing updater regression harness continues to model Windows on a macOS runner', () => {
+  const updateTests = fs.readFileSync(path.join(root, 'test', 'update-service.test.cjs'), 'utf8');
+  assert.match(updateTests, /createUpdateService\\(\\{\\s*platform: 'win32'/);
+});
+
 test('macOS build preserves the legacy bundle identifier and requests arm64 DMG only', () => {
   const builder = fs.readFileSync(path.join(root, 'electron-builder.macos.config.cjs'), 'utf8');
   assert.match(builder, /public\.app-category\.education/);
