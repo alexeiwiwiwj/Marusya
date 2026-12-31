@@ -159,7 +159,9 @@ jobs:
           # Do not let an old, previously generated lockfile preserve an unsafe transitive version.
           Remove-Item -LiteralPath $sourceLock -Force -ErrorAction SilentlyContinue
 
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          # Perform a real dependency resolution once (with lifecycle scripts disabled) so npm writes
+          # a complete installable lockfile, including every nested major version required by consumers.
+          npm install --ignore-scripts --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { throw "npm could not resolve the patched dependency lockfile." }
 
           $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json -AsHashtable
