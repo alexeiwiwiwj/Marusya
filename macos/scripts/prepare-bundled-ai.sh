@@ -46,7 +46,7 @@ chmod 755 "$RUNTIME_ROOT/runtime/llama-server"
 file "$RUNTIME_ROOT/runtime/llama-server"
 lipo -archs "$RUNTIME_ROOT/runtime/llama-server" | grep -qw arm64
 "$RUNTIME_ROOT/runtime/llama-server" --version
-DEVICE_LIST="$("$RUNTIME_ROOT/runtime/llama-server" --list-devices)"
+DEVICE_LIST="$(DYLD_LIBRARY_PATH="$RUNTIME_ROOT/runtime" "$RUNTIME_ROOT/runtime/llama-server" --list-devices)"
 printf '%s\n' "$DEVICE_LIST"
 if ! grep -Eiq 'metal' <<<"$DEVICE_LIST"; then
   echo "The Apple Silicon llama.cpp build does not expose a Metal device." >&2
