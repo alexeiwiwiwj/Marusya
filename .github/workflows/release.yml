@@ -145,7 +145,7 @@ jobs:
           $manifest['overrides']['minimatch@^9'] = '^11.0.8'
           $manifest['overrides']['minimatch@^10'] = '^11.0.8'
           $manifest['overrides']['semver@^7'] = '^7.8.6'
-          $manifest['overrides']['electron-updater'] = [ordered]@{ semver = '^7.8.6' }
+          $manifest['overrides']['electron-updater@6.8.12'] = [ordered]@{ semver = '^7.8.6' }
 
           $manifestJson = $manifest | ConvertTo-Json -Depth 100
           [System.IO.File]::WriteAllText($manifestPath, $manifestJson, [System.Text.UTF8Encoding]::new($false))
@@ -166,6 +166,12 @@ jobs:
           if ($lock['name'] -ne $manifest['name'] -or $lock['version'] -ne $manifest['version'] -or
               $rootLockPackage['name'] -ne $manifest['name'] -or $rootLockPackage['version'] -ne $manifest['version']) {
             throw "package-lock.json does not match package.json. Refusing a non-reproducible build."
+          }
+          $updaterSemverPath = 'node_modules/electron-updater/node_modules/semver'
+          $updaterSemver = $lock['packages'][$updaterSemverPath]
+          if ($null -eq $updaterSemver) { $updaterSemver = $lock['packages']['node_modules/semver'] }
+          if ($null -eq $updaterSemver -or [version]$updaterSemver['version'] -lt [version]'7.8.6') {
+            throw "electron-updater still resolves vulnerable semver; refusing to build."
           }
           Write-Host "Resolved Marusya $($manifest['version']) with patched tar, node-gyp, minimatch and semver."
 
