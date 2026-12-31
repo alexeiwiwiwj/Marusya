@@ -143,66 +143,6 @@ await edit('SECURITY_AUDIT_RU.md', value => {
 }, src);
 await edit('START_HERE_RU.md', value => value + '\n## macOS (Apple Silicon)\n\nДля Mac с процессорами M1-M4 скачай Marusya-0.4.0-macOS-arm64.dmg со страницы GitHub Releases. Требуется macOS 13 или новее. Установка и перенос библиотеки описаны в macos/docs/INSTALL-MACOS-RU.md.\n', src);
 
-await edit('.github/workflows/release.yml', value => {
-  value = value.replaceAll(oldVersion, version);
-  const start = value.indexOf('          # Update the hard-coded Setup.exe assertion from the previous release.');
-  if (start < 0) throw new Error('Windows workflow old installer assertion block missing.');
-  const marker = '          Write-Host "Installer smoke test is aligned with Marusya ' + version + '."';
-  const end = value.indexOf(marker, start);
-  if (end < 0) throw new Error('Windows workflow installer assertion block end missing.');
-  value = value.slice(0, start) + value.slice(value.indexOf('\n', end) + 1);
-  value = replaceOnce(value, '  workflow_dispatch:\n',
-    '  workflow_dispatch:\n  repository_dispatch:\n    types: [marusya-0.4.0-source-ready]\n', 'Windows dispatch trigger');
-  value = value.replaceAll("if: github.event_name == 'push'",
-    "if: github.event_name == 'push' || github.event_name == 'repository_dispatch'");
-  value = value.replaceAll("if: github.event_name != 'push'",
-    "if: github.event_name != 'push' && github.event_name != 'repository_dispatch'");
-  return value;
-});
-
-await edit('.github/workflows/macos.yml', value => {
-  value = value.replaceAll(oldVersion, version);
-  value = replaceOnce(value, '  workflow_dispatch:\n',
-    '  workflow_dispatch:\n  repository_dispatch:\n    types: [marusya-0.4.0-source-ready]\n', 'Mac dispatch trigger');
-  value = replaceOnce(value, '      - "macos/**"\n',
-    '      - "macos/**"\n      - "Marusya-0.4.0-source.zip"\n', 'Mac source archive path trigger');
-  const publishStep = '      - name: Add macOS DMG and checksum to the existing release without touching Windows assets\n';
-  const waitStep = [
-    '      - name: Wait for Windows to publish the shared 0.4.0 release',
-    "        if: github.ref == 'refs/heads/main'",
-    '        shell: bash',
-    '        env:',
-    '          GH_TOKEN: ' + String.fromCharCode(36) + '{{ secrets.GITHUB_TOKEN }}',
-    '        run: |',
-    '          set -euo pipefail',
-    '          release_url="https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/v0.4.0"',
-    '          for attempt in $(seq 1 120); do',
-    '            if curl --fail --silent --show-error -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$release_url" -o release.json; then',
-    '              draft="$(node -p "require(\'./release.json\').draft")"',
-    '              if [[ "$draft" == "false" ]]; then echo "Windows release v0.4.0 is public."; exit 0; fi',
-    '            fi',
-    '            echo "Waiting for Windows to publish v0.4.0 ($attempt/120)..."',
-    '            sleep 15',
-    '          done',
-    '          echo "Windows release v0.4.0 was not published within 30 minutes." >&2',
-    '          exit 1',
-    ''
-  ].join('\n');
-  return replaceOnce(value, publishStep, waitStep + publishStep, 'Mac waits for Windows release');
-});
-await edit('macos/scripts/prepare-node-deps.mjs',
-  value => value.replaceAll(oldVersion, version));
-await edit('macos/apply-overlay.mjs', value => {
-  const start = value.indexOf('// The v0.3.12 source archive still contains a smoke test pinned to the');
-  if (start < 0) throw new Error('Mac overlay installer pinning block missing.');
-  const marker = "  'version-agnostic Windows installer smoke test'\n);";
-  const end = value.indexOf(marker, start);
-  if (end < 0) throw new Error('Mac overlay installer pinning block end missing.');
-  return value.slice(0, start) + value.slice(value.indexOf('\n', end) + 1);
-});
-await edit('macos/README.md', value => value.replaceAll(oldVersion, version));
-await edit('macos/docs/INSTALL-MACOS-RU.md', value => value.replaceAll(oldVersion, version));
-
 await edit('README.md', value => {
   value = value.replaceAll(oldVersion, version);
   if (!value.includes('## macOS (Apple Silicon)')) {
