@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - "Marusya-0.3.10-source.zip"
+      - ".github/workflows/release.yml"
     tags:
       - "v*"
 
@@ -92,6 +93,20 @@ jobs:
       - name: Install dependencies
         working-directory: source
         run: npm install --no-audit --no-fund
+
+      - name: Make updater path test cross-platform
+        shell: pwsh
+        working-directory: source
+        run: |
+          $testPath = Join-Path $PWD 'test/update-service.test.cjs'
+          $testContent = [System.IO.File]::ReadAllText($testPath)
+          $old = "assert.equal(file, 'C:/Marusya/resources/app-update.yml');"
+          $new = "assert.equal(file, require('node:path').join('C:/Marusya/resources', 'app-update.yml'));"
+          if (!$testContent.Contains($old)) {
+            throw "Expected updater path assertion was not found. Stop instead of silently changing a different test."
+          }
+          $testContent = $testContent.Replace($old, $new)
+          [System.IO.File]::WriteAllText($testPath, $testContent, [System.Text.UTF8Encoding]::new($false))
 
       - name: Run automated tests
         working-directory: source
