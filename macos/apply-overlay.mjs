@@ -112,15 +112,6 @@ await replaceOnce(
   'render manual update state'
 );
 
-// The v0.3.12 source archive still contains a smoke test pinned to the
-// previous v0.3.11 installer name. Keep the compatibility check version-aware
-// in this isolated macOS test overlay without changing the Windows release files.
-const rendererSmokeTestsPath = path.join(sourceRoot, 'test', 'renderer-smoke.test.cjs');
-await replaceOnce(
-  rendererSmokeTestsPath,
-  'Marusya-0\\.3\\.11-Setup\\.exe',
-  'Marusya-0\\.3\\.\\d+-Setup\\.exe',
-  'version-agnostic Windows installer smoke test'
 );
 
 const packageJsonPath = path.join(sourceRoot, 'package.json');

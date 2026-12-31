@@ -8,7 +8,7 @@ on:
     branches:
       - main
     paths:
-      - "Marusya-0.3.12-source.zip"
+      - "Marusya-0.4.0-source.zip"
       - ".github/workflows/release.yml"
 
 permissions:
@@ -17,7 +17,7 @@ permissions:
   security-events: write
 
 concurrency:
-  group: marusya-windows-0.3.12
+  group: marusya-windows-0.4.0
   cancel-in-progress: false
 
 jobs:
@@ -34,9 +34,9 @@ jobs:
       - name: Expand and verify application source
         shell: pwsh
         run: |
-          $archive = Join-Path $PWD 'Marusya-0.3.12-source.zip'
+          $archive = Join-Path $PWD 'Marusya-0.4.0-source.zip'
           if (!(Test-Path -LiteralPath $archive -PathType Leaf)) {
-            throw "Upload Marusya-0.3.12-source.zip to the repository root before running this workflow."
+            throw "Upload Marusya-0.4.0-source.zip to the repository root before running this workflow."
           }
           $source = Join-Path $PWD 'source'
           Remove-Item -LiteralPath $source -Recurse -Force -ErrorAction SilentlyContinue
@@ -98,29 +98,13 @@ jobs:
             throw "Application source archive is incomplete."
           }
           $manifest = Get-Content (Join-Path $source 'package.json') -Raw | ConvertFrom-Json
-          if ($manifest.name -ne "marusya" -or $manifest.version -ne "0.3.12") {
-            throw "Expected marusya 0.3.12, got $($manifest.name) $($manifest.version)."
+          if ($manifest.name -ne "marusya" -or $manifest.version -ne "0.4.0") {
+            throw "Expected marusya 0.4.0, got $($manifest.name) $($manifest.version)."
           }
           $sourceMeta = Join-Path $source '.github/workflows'
           New-Item -ItemType Directory -Force -Path $sourceMeta | Out-Null
           Copy-Item -LiteralPath '.gitattributes' -Destination (Join-Path $source '.gitattributes') -Force
           Copy-Item -LiteralPath '.github/workflows/release.yml' -Destination (Join-Path $sourceMeta 'release.yml') -Force
-          # Update the hard-coded Setup.exe assertion from the previous release.
-          # The test expects the exact installer filename produced by this workflow.
-          $smokeTestPath = Join-Path $source 'test/renderer-smoke.test.cjs'
-          $smokeTestContent = [System.IO.File]::ReadAllText($smokeTestPath)
-          $oldSetupRegex = 'Marusya-0\.3\.11-Setup\.exe'
-          $newSetupRegex = 'Marusya-0\.3\.12-Setup\.exe'
-          $oldLiteralCount = [System.Text.RegularExpressions.Regex]::Matches($smokeTestContent, [System.Text.RegularExpressions.Regex]::Escape($oldSetupRegex)).Count
-          if ($oldLiteralCount -gt 1) { throw "Found more than one old installer assertion; refusing an ambiguous edit." }
-          if ($oldLiteralCount -eq 1) {
-            $smokeTestContent = $smokeTestContent.Replace($oldSetupRegex, $newSetupRegex)
-          } elseif (!$smokeTestContent.Contains($newSetupRegex)) {
-            $smokeTestContent | Select-String -Pattern 'Setup\.exe|Marusya-0' | ForEach-Object { Write-Host $_.Line }
-            throw "Could not locate the expected old or new Setup.exe assertion in renderer-smoke.test.cjs."
-          }
-          [System.IO.File]::WriteAllText($smokeTestPath, $smokeTestContent, [System.Text.UTF8Encoding]::new($false))
-          Write-Host "Installer smoke test is aligned with Marusya 0.3.12."
 
           Write-Host "Source archive passed preflight."
 
@@ -140,7 +124,7 @@ jobs:
         shell: pwsh
         working-directory: source
         run: |
-          $version = '0.3.12'
+          $version = '0.4.0'
           $manifest = Get-Content package.json -Raw | ConvertFrom-Json
           if ($manifest.version -ne $version) { throw "Expected source version $version, got $($manifest.version)." }
           $manifest.version = $version
@@ -250,7 +234,7 @@ jobs:
       - name: Upload source snapshot for audit
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Marusya-0.3.12-source-inspection
+          name: Marusya-0.4.0-source-inspection
           path: source/
           if-no-files-found: error
           compression-level: 6
@@ -321,7 +305,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $repo = $env:GITHUB_REPOSITORY
-          $tag = 'v0.3.12'
+          $tag = 'v0.4.0'
           $headers = @{
             Authorization = "Bearer $env:GH_TOKEN"
             Accept = "application/vnd.github+json"
@@ -336,8 +320,8 @@ jobs:
             $body = @{
               tag_name = $tag
               target_commitish = 'main'
-              name = 'Marusya 0.3.12'
-              body = 'Marusya 0.3.12 with updater, startup animation and security hardening.'
+              name = 'Marusya 0.4.0'
+              body = 'Marusya 0.4.0 with updater, startup animation and security hardening.'
               draft = $true
               prerelease = $false
             } | ConvertTo-Json
@@ -368,7 +352,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $repo = $env:GITHUB_REPOSITORY
-          $tag = 'v0.3.12'
+          $tag = 'v0.4.0'
           $headers = @{
             Authorization = "Bearer $env:GH_TOKEN"
             Accept = "application/vnd.github+json"
@@ -381,8 +365,8 @@ jobs:
           if (!$release.draft) { throw "Release $tag is not a draft; refusing unexpected release state." }
           $expected = @(
             'latest.yml',
-            'Marusya-0.3.12-Setup.exe',
-            'Marusya-0.3.12-Setup.exe.blockmap'
+            'Marusya-0.4.0-Setup.exe',
+            'Marusya-0.4.0-Setup.exe.blockmap'
           )
           $assets = @{}
           foreach ($asset in $release.assets) { $assets[$asset.name] = $asset }
@@ -411,7 +395,7 @@ jobs:
         if: always() && success()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Marusya-0.3.12-Windows-installer
+          name: Marusya-0.4.0-Windows-installer
           path: source/release/Marusya-*-Setup.exe
           if-no-files-found: warn
           compression-level: 0

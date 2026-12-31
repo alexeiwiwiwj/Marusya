@@ -7,8 +7,8 @@ const manifestPath = path.join(sourceRoot, 'package.json');
 const lockPath = path.join(sourceRoot, 'package-lock.json');
 
 const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
-if (manifest.name !== 'marusya' || manifest.version !== '0.3.12') {
-  throw new Error(`Expected Marusya 0.3.12; received ${manifest.name} ${manifest.version}.`);
+if (manifest.name !== 'marusya' || manifest.version !== '0.4.0') {
+  throw new Error(`Expected Marusya 0.4.0; received ${manifest.name} ${manifest.version}.`);
 }
 manifest.overrides ||= {};
 manifest.overrides['tar@^7'] = '^8.2.3';

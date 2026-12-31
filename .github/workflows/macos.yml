@@ -8,6 +8,7 @@ on:
       - macos-apple-silicon
     paths:
       - "macos/**"
+      - "Marusya-0.4.0-source.zip"
       - ".github/workflows/macos.yml"
 
 permissions:
@@ -49,9 +50,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p source
-          unzip -q Marusya-0.3.12-source.zip -d source
+          unzip -q Marusya-0.4.0-source.zip -d source
           node macos/apply-overlay.mjs source
-          test "$(node -p "require('./source/package.json').version")" = "0.3.12"
+          test "$(node -p "require('./source/package.json').version")" = "0.4.0"
 
       - name: Create native macOS app icon
         shell: bash
@@ -92,7 +93,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          DMG="$(find source/release -maxdepth 1 -type f -name 'Marusya-0.3.12-macOS-arm64.dmg' -print -quit)"
+          DMG="$(find source/release -maxdepth 1 -type f -name 'Marusya-0.4.0-macOS-arm64.dmg' -print -quit)"
           if [[ -z "$DMG" ]]; then
             find source/release -maxdepth 1 -type f -print || true
             echo "Expected Apple Silicon DMG was not produced." >&2
@@ -122,12 +123,29 @@ jobs:
       - name: Upload DMG as a diagnostic artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Marusya-0.3.12-macOS-arm64
+          name: Marusya-0.4.0-macOS-arm64
           path: release-artifacts/*
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
 
+      - name: Wait for Windows to publish the shared v0.4.0 release
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 120); do
+            if gh release view v0.4.0 >/dev/null 2>&1; then
+              echo "Windows release v0.4.0 is public."
+              exit 0
+            fi
+            echo "Waiting for Windows to publish v0.4.0 ($attempt/120)..."
+            sleep 15
+          done
+          echo "Windows release v0.4.0 was not published within 30 minutes." >&2
+          exit 1
       - name: Add macOS DMG and checksum to the existing release without touching Windows assets
         if: github.ref == 'refs/heads/main'
         shell: bash
@@ -135,9 +153,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          gh release view v0.3.12 >/dev/null
-          gh release upload v0.3.12 \
+          gh release view v0.4.0 >/dev/null
+          gh release upload v0.4.0 \
             "${{ steps.verify-dmg.outputs.dmg }}" \
             "${{ steps.verify-dmg.outputs.dmg }}.sha256" \
             --clobber
-          echo "Added the macOS DMG and checksum to v0.3.12. Windows installer and updater assets were not changed."
+          echo "Added the macOS DMG and checksum to v0.4.0. Windows installer and updater assets were not changed."
