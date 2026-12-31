@@ -142,8 +142,9 @@ jobs:
           # Keep the overrides scoped so old minimatch 3.x consumers are not changed.
           $manifest['overrides']['tar@^7'] = '^8.2.3'
           $manifest['overrides']['node-gyp@^12'] = '^13.2.0'
-          $manifest['overrides']['minimatch@^9'] = '^11.0.8'
-          $manifest['overrides']['minimatch@^10'] = '^11.0.8'
+          # Upgrade only the build-tool parents that request vulnerable minimatch 9/10.
+          # Leave glob/asar/dir-compare on their required minimatch 3.x compatibility branch.
+          $manifest['overrides']['app-builder-lib@26.18.1'] = [ordered]@{ minimatch = '^11.0.8' }
           $manifest['overrides']['@electron/universal@2.0.3'] = [ordered]@{ minimatch = '^11.0.8' }
           $manifest['overrides']['semver@^7'] = '^7.8.6'
           $manifest['overrides']['electron-updater@6.8.12'] = [ordered]@{ semver = '^7.8.6' }
