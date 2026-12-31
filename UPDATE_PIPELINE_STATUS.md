@@ -1,13 +1,20 @@
-# Update pipeline staging status
+# Update pipeline status
 
 - Repository: `alexeiwiwiwj/Marusya`
 - Default branch: `main`
 - Repository visibility: public
-- Workflow: enabled
-- Application source archive: `Marusya-0.3.10-source.zip` is prepared; it still needs one manual upload to repository root
-- Automatic Windows build: configured to start on that archive upload
-- Windows installer artifact: not yet built
-- Version tag: not yet pushed
+- Source archive: `Marusya-0.3.10-source.zip` uploaded at repository root
+- GitHub Actions workflow: active
+- Manual/test build run: successful (run ID `52866729724`)
+- Automated tests: 92 passed, 0 failed
+- Windows NSIS package: built successfully as `Marusya-0.3.10-Setup.exe`
+- Installer artifact: `Marusya-Windows-Setup-30cb942cc994e4b6abe2921f64360c2926a5723c`
+- Artifact size: 668,922,292 bytes (about 638 MiB)
+- Artifact SHA-256: `9d1e34cd7fec2bf448d935263c2cb2f4aae6d3c553b4263c1a168b1f5fd60e15`
+- Artifact expires: 2027-01-14
+- Public version tag: not yet created
 - GitHub Releases: still empty
 
-The source-archive push or a manual workflow run creates an Actions artifact only. A matching `vMAJOR.MINOR.PATCH` tag is the deliberate public-release trigger.
+The test build does not publish a release. To trigger the public first release, create and publish a GitHub Release using tag `v0.3.10` targeting `main`. That tag push starts the release workflow, which rebuilds, runs all tests, and uploads the Setup.exe, `latest.yml`, and blockmap to the release.
+
+Known limitation: no Windows code-signing certificate is configured, so Windows may display an unknown-publisher / SmartScreen warning.
