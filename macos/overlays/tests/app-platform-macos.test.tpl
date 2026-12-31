@@ -35,5 +35,5 @@ test('macOS build preserves the legacy bundle identifier and requests arm64 DMG 
   assert.match(builder, /macOS-arm64/);
   const config = require(path.join(root, 'electron-builder.macos.config.cjs'));
   assert.equal(config.appId, 'com.mishkakala.desktop');
-  assert.equal(config.mac.minimumSystemVersion, '12.0.0');
+  assert.equal(config.mac.minimumSystemVersion, '13.0.0');
 });
